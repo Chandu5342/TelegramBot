@@ -1,42 +1,30 @@
-const Task = require('../../models/Task');
-const keyboard = require('../keyboard');
+const Task = require('../models/Task');
+const { checkAndUpdateStreak } = require('../utils/streakUtils');
 
-module.exports = function (bot) {
-  bot.onText(/\/done/, async (msg) => {
-    const chatId = msg.chat.id;
+module.exports = async (bot, msg, match) => {
+  const chatId = msg.chat.id;
+  const taskId = match[1]; // Assuming format: /done <task_id>
 
-    const tasks = await Task.find({ userId: chatId, done: false });
+  try {
+    const task = await Task.findOne({ _id: taskId, userId: chatId });
 
-    if (tasks.length === 0) {
-      return bot.sendMessage(chatId, "🎉 You have no pending tasks!", keyboard);
+    if (!task) {
+      return bot.sendMessage(chatId, 'Task not found or does not belong to you.');
     }
 
-    let message = '📝 *Choose a task number to mark as done:*\n\n';
-    tasks.forEach((task, i) => {
-      message += `${i + 1}. ${task.text}\n`;
-    });
+    if (task.completed) {
+      return bot.sendMessage(chatId, 'This task is already marked as completed.');
+    }
 
-    bot.sendMessage(chatId, message, {
-      parse_mode: 'Markdown',
-      ...keyboard
-    });
+    task.completed = true;
+    await task.save();
 
-    // Use text listener instead of once('message')
-    const listener = (res) => {
-      const choice = parseInt(res.text);
-      if (!isNaN(choice) && choice >= 1 && choice <= tasks.length) {
-        const selectedTask = tasks[choice - 1];
-        selectedTask.done = true;
-        selectedTask.save().then(() => {
-          bot.sendMessage(chatId, `✅ Marked as done: "${selectedTask.text}"`, keyboard);
-        });
-      } else {
-        bot.sendMessage(chatId, "❌ Invalid task number. Try again.", keyboard);
-      }
+    // Check and update streak after marking task done
+    await checkAndUpdateStreak(chatId);
 
-      bot.removeListener('message', listener); // cleanup
-    };
-
-    bot.on('message', listener);
-  });
+    return bot.sendMessage(chatId, `✅ Task "${task.title}" marked as completed.`);
+  } catch (error) {
+    console.error('Error completing task:', error);
+    return bot.sendMessage(chatId, '❌ An error occurred while completing the task.');
+  }
 };

@@ -12,6 +12,7 @@ require('./bot/commands/cleartasks')(bot);
 require('./bot/commands/summary')(bot);
 require('./bot/commands/today')(bot);
 require('./bot/commands/remindme')(bot); // 👈 new remindme command
+require('./bot/commands/streak')(bot);
 
 require('./bot/scheduler'); // 👈 this runs the cron job
 
